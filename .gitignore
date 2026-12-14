@@ -1,0 +1,41 @@
+# Dependencies (restore with `npm install`; three.js is loaded from node_modules via the import map)
+node_modules/
+
+# Logs and debug output
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+
+# Screenshots and captures from testing
+shots/
+screenshots/
+*.webm
+
+# Build output and caches, if a bundler is added later
+dist/
+build/
+.cache/
+.parcel-cache/
+.vite/
+
+# Environment files
+.env
+.env.*
+
+# Editors and IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Python bytecode from helper scripts
+__pycache__/
+*.pyc

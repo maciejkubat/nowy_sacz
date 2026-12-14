@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stacja Nowy Sącz — zimowy wieczór · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: "Segoe UI", system-ui, sans-serif; color: #eef2fa; }
+  body { display: flex; align-items: center; justify-content: center; }
+  #stage { position: relative; overflow: hidden; background: #0b0f1a; box-shadow: 0 0 60px rgba(0,0,0,.8); }
+  #stage canvas { display: block; width: 100% !important; height: 100% !important; }
+  .layer { position: absolute; inset: 0; pointer-events: none; }
+
+  /* loading */
+  #loading { display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 40%, #1a2440 0%, #05070d 75%); z-index: 30; transition: opacity 1.2s ease; pointer-events: auto; }
+  #loading.done { opacity: 0; pointer-events: none; }
+  #loading h1 { font-weight: 300; letter-spacing: .3em; font-size: clamp(18px, 2.6vw, 38px); margin: 0 0 .2em; }
+  #loading .sub { opacity: .6; font-size: clamp(11px, 1vw, 15px); letter-spacing: .15em; margin-bottom: 2.2em; }
+  .bar { width: 38%; height: 3px; background: rgba(255,255,255,.12); border-radius: 2px; overflow: hidden; }
+  #loadbar { height: 100%; width: 0; background: linear-gradient(90deg, #ffb000, #ffe2a0); transition: width .3s; }
+  #loadtxt { margin-top: 1em; font-size: clamp(10px, .9vw, 13px); opacity: .7; letter-spacing: .08em; }
+
+  /* start / pause */
+  #start { display: flex; align-items: center; justify-content: center; z-index: 20; pointer-events: auto; cursor: pointer; opacity: 0; transition: opacity .8s; background: linear-gradient(180deg, rgba(5,8,16,.25) 0%, rgba(5,8,16,.05) 40%, rgba(5,8,16,.75) 100%); }
+  #start.ready { opacity: 1; }
+  #start.hidden { opacity: 0; pointer-events: none; }
+  .card { text-align: center; padding: 2.2em 3em; border-radius: 14px; background: rgba(10,14,26,.55); backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,.12); max-width: 62%; }
+  .card .station { display: inline-block; background: #0f2a5c; border: 3px solid #fff; padding: .15em .9em; font-weight: 700; font-size: clamp(18px, 2.6vw, 40px); letter-spacing: .08em; margin-bottom: .4em; }
+  #starttitle { font-weight: 300; font-size: clamp(13px, 1.4vw, 22px); letter-spacing: .12em; margin: .3em 0 1em; opacity: .9; }
+  #startbtn { display: inline-block; margin: .4em 0 1.2em; padding: .7em 1.6em; border-radius: 30px; background: #ffb000; color: #1a1205; font-weight: 700; font-size: clamp(11px, 1.1vw, 17px); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,176,0,.5); } 50% { box-shadow: 0 0 0 12px rgba(255,176,0,0); } }
+  .keys { display: grid; grid-template-columns: auto auto; gap: .35em 1.4em; font-size: clamp(10px, .85vw, 14px); text-align: left; opacity: .85; justify-content: center; }
+  .keys b { display: inline-block; min-width: 1.6em; padding: .05em .45em; border: 1px solid rgba(255,255,255,.4); border-radius: 4px; margin-right: .4em; text-align: center; font-weight: 600; background: rgba(255,255,255,.06); }
+  .note { margin-top: 1.2em; font-size: clamp(9px, .75vw, 12px); opacity: .55; }
+
+  /* HUD */
+  #hud.hidden { display: none; }
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgba(255,255,255,.75); box-shadow: 0 0 4px rgba(0,0,0,.8); }
+  #hint { position: absolute; left: 50%; top: 56%; transform: translateX(-50%); padding: .35em .9em; border-radius: 6px; background: rgba(0,0,0,.55); font-size: clamp(11px, 1vw, 16px); opacity: 0; transition: opacity .2s; }
+  #hint.show { opacity: 1; }
+  #clock { position: absolute; top: 2.2%; left: 2%; font-size: clamp(10px, .9vw, 14px); padding: .35em .8em; background: rgba(15,42,92,.75); border-left: 3px solid #ffb000; letter-spacing: .04em; }
+  #wallet { position: absolute; top: 2.2%; right: 2%; font-size: clamp(10px, .9vw, 14px); padding: .35em .8em; background: rgba(0,0,0,.45); border-radius: 4px; }
+  #items { position: absolute; top: 7.2%; right: 2%; font-size: clamp(12px, 1.2vw, 20px); }
+  #fps { position: absolute; bottom: 1.5%; right: 1.5%; font-size: 10px; opacity: .35; }
+  #keyshelp { position: absolute; bottom: 2%; left: 2%; font-size: clamp(9px, .72vw, 12px); opacity: .55; }
+  #toast { position: absolute; top: 12%; left: 50%; transform: translate(-50%, -10px); padding: .55em 1.2em; border-radius: 8px; background: rgba(10,14,26,.8); border: 1px solid rgba(255,255,255,.15); font-size: clamp(11px, 1vw, 16px); opacity: 0; transition: all .35s; white-space: nowrap; z-index: 15; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #subs { position: absolute; bottom: 9%; left: 50%; transform: translateX(-50%); width: 72%; text-align: center; opacity: 0; transition: opacity .5s; z-index: 14; }
+  #subs.show { opacity: 1; }
+  #subs .pl { display: inline; background: rgba(0,0,0,.6); padding: .15em .5em; font-size: clamp(11px, 1.05vw, 17px); line-height: 1.6; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  #subs .en { margin-top: .4em; font-size: clamp(9px, .8vw, 13px); opacity: .75; font-style: italic; text-shadow: 0 1px 3px #000; }
+  #subs::before { content: "📢"; display: block; font-size: clamp(14px, 1.3vw, 20px); margin-bottom: .2em; }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "./node_modules/three/build/three.module.js",
+    "three/addons/": "./node_modules/three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="stage">
+  <div id="loading" class="layer">
+    <h1>NOWY SĄCZ</h1>
+    <div class="sub">ZIMOWY WIECZÓR NA DWORCU · A WINTER EVENING AT THE STATION</div>
+    <div class="bar"><div id="loadbar"></div></div>
+    <div id="loadtxt">Ładowanie…</div>
+  </div>
+
+  <div id="start" class="layer">
+    <div class="card">
+      <div class="station">NOWY SĄCZ</div>
+      <div id="starttitle">Zimowy wieczór na dworcu · A winter evening at a Polish railway station</div>
+      <div id="startbtn">Kliknij, aby wejść na peron / Click to enter</div>
+      <div class="keys">
+        <span><b>W A S D</b> chodzenie / walk</span><span><b>Shift</b> bieg / run</span>
+        <span><b>Mysz</b> rozglądanie / look</span><span><b>Spacja</b> skok / jump</span>
+        <span><b>E</b> automat / use machine</span><span><b>T</b> przywołaj pociąg / summon train</span>
+        <span><b>C</b> kamera filmowa / cinematic</span><span><b>M</b> muzyka / music</span>
+        <span><b>V</b> zapowiedzi / voice</span><span><b>H</b> HUD · <b>Q</b> jakość</span>
+      </div>
+      <div class="note">Dźwięk i muzyka generowane na żywo (Web Audio) · All audio &amp; music synthesized live · Esc = pauza</div>
+    </div>
+  </div>
+
+  <div id="hud" class="layer hidden">
+    <div id="crosshair"></div>
+    <div id="hint"></div>
+    <div id="clock"></div>
+    <div id="wallet">💳 50,00 zł</div>
+    <div id="items"></div>
+    <div id="keyshelp">WASD · Shift · Spacja · E automat · T pociąg · C kamera · M muzyka · H ukryj</div>
+    <div id="fps"></div>
+  </div>
+  <div id="toast" class="layer" style="inset:auto"></div>
+  <div id="subs" class="layer" style="inset:auto"></div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
